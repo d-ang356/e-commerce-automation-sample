@@ -2,7 +2,7 @@
 
 A modern, scalable UI test automation framework built with WebdriverIO for comprehensive e-commerce application testing. Features multi-browser parallel execution, advanced state management, and containerized test execution for CI/CD pipelines.
 Built for the [saucedemo.com](https://www.saucedemo.com/) test website.
-For detailed defect report, assumptions and limimations, please check the file `Additional documentation.pdf`
+For detailed defect report, assumptions and limimations, please check the file [AdditionalDocumentation.pdf](./AdditionalDocumentation.pdf)
 
 ## Quick start guide
 
@@ -304,7 +304,7 @@ npm run test:parallel:debug
   - Business Logic Defects: Cart and checkout validation issues
   - Floating Point Precision: Price calculation inaccuracies
   - Access Control: Authentication bypass scenarios
-  Detailed analysis of expected failures and discovered defects available in `Additional documentation.pdf`
+  Detailed analysis of expected failures and discovered defects available in [AdditionalDocumentation.pdf](./AdditionalDocumentation.pdf)
   The document also contains information about assumptions or limitations of the framework
 
 ## 🔄 Development Workflow
