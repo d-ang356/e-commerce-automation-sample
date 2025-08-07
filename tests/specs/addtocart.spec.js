@@ -5,7 +5,7 @@ import CartPage from "../../src/pages/cartPage.js";
 import { standardUser } from "../fixtures/user_data.js";
 import { productsInCartFixture } from "../fixtures/products_added_to_cart.js";
 
-describe("SauceDemo Cart Page: Add Product From Cart Tests", () => {
+describe("SauceDemo Cart Page: Add Product To Cart Tests", () => {
   beforeEach(async () => {
     await allure.step("Perform login", async () => {
       await LoginPage.login(standardUser.username, standardUser.password);

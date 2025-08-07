@@ -8,7 +8,7 @@ import {
   nonLoggedErrorInternalPages,
 } from "../fixtures/invalid_login.js";
 
-describe("SauceDemo Login Page", () => {
+describe("SauceDemo Login Page Tests", () => {
   afterEach(async () => {
     await browser.reloadSession();
   });

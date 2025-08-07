@@ -6,7 +6,7 @@ import { incorrectCheckoutCases } from "../fixtures/invalid_checkout.js";
 import CheckoutPage from "../../src/pages/checkoutPage.js";
 import { CommonUtils } from "../../src/utils/commonUtils.js";
 
-describe("SauceDemo: Checkout process", () => {
+describe("SauceDemo: Checkout process Tests", () => {
   beforeEach(async () => {
     await allure.step("Perform login", async () => {
       await LoginPage.login(standardUser.username, standardUser.password);

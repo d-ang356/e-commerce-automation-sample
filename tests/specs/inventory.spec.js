@@ -4,7 +4,7 @@ import InventoryPage from "../../src/pages/inventoryPage.js";
 import LoginPage from "../../src/pages/loginPage.js";
 import { standardUser } from "../fixtures/user_data.js";
 
-describe("SauceDemo Inventory Page", () => {
+describe("SauceDemo Inventory Pages, Product Inner Pages and Hamburger Menu Tests", () => {
   beforeEach(async () => {
     await allure.step("Perform login", async () => {
       await LoginPage.login(standardUser.username, standardUser.password);

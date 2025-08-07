@@ -6,7 +6,7 @@ import {
     incorrectPaths,
 } from "../fixtures/not_found_data.js";
 
-describe("SauceDemo 404 Page", () => {
+describe("SauceDemo 404 Page Tests", () => {
     beforeEach(async () => {
         await allure.step("Perform login", async () => {
             await LoginPage.login(standardUser.username, standardUser.password);
