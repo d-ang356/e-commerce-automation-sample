@@ -329,8 +329,8 @@ npm run test:parallel:debug
 ### Container Features
 - **Base Image**: Optimized for WebdriverIO execution
 - **Browser Support**: Chrome and Firefox with drivers
-- **Dependencies**: All required Node.js packages pre-installed
-- **Networking**: Configured for parallel test execution
+- **Dependencies**: All required Node.js packages pre-installed as well as the respective browsers
+- **Multi-Browser Support**: Configured for parallel Chrome and Firefox execution
 
 ### Volume Mapping
 - **Test Results**: Preserved in `allure-results/`
