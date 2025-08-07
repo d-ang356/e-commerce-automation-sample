@@ -140,14 +140,6 @@ jobs:
           current-history
         retention-days: 30
 
-    - name: Upload Test Summary
-      uses: actions/upload-artifact@v4
-      if: always()
-      with:
-        name: test-summary-${{ github.run_number }}
-        path: test-summary.html
-        retention-days: 30
-
     - name: Generate Job Summary
       if: always()
       run: |
