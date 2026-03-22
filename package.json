@@ -10,11 +10,20 @@
     "wdio-wait-for": "^3.1.0"
   },
   "scripts": {
-    "test:chrome": "wdio run ./config/browsers/chrome.conf.js",
+    "test:chrome": "wdio run ./config/browsers/chrome.conf.js 2>&1 | node scripts/tee.js test-reports/.latest-console.txt",
     "test:chrome:debug": "node --inspect ./node_modules/@wdio/cli/bin/wdio.js run ./config/browsers/chrome.conf.js",
-    "test:firefox": "wdio run ./config/browsers/firefox.conf.js",
-    "test:parallel": "wdio run ./config/browsers/parallel.conf.js",
+    "test:firefox": "wdio run ./config/browsers/firefox.conf.js 2>&1 | node scripts/tee.js test-reports/.latest-console.txt",
+    "test:parallel": "wdio run ./config/browsers/parallel.conf.js 2>&1 | node scripts/tee.js test-reports/.latest-console.txt",
     "test:parallel:debug": "node --inspect ./node_modules/@wdio/cli/bin/wdio.js run ./config/browsers/parallel.conf.js",
-    "test:firefox:debug": "node --inspect ./node_modules/@wdio/cli/bin/wdio.js run ./config/browsers/firefox.conf.js"
+    "test:firefox:debug": "node --inspect ./node_modules/@wdio/cli/bin/wdio.js run ./config/browsers/firefox.conf.js",
+    "analyze": "node src/analysis/analyze.js",
+    "analyze:run": "node src/analysis/analyze.js --run",
+    "analyze:spec": "node src/analysis/analyze.js --spec",
+    "analyze:all": "node src/analysis/analyze.js --all-runs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@wdio/reporter": "^9.18.0",
+    "chalk": "^5.6.2"
   }
 }

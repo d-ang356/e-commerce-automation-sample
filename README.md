@@ -264,11 +264,92 @@ npm run test:parallel:debug
 - **Reports**: Allure reports published as artifacts
 - **Notifications**: Status updates on test completion
 
+## 🤖 AI-Powered Test Failure Analysis
+
+The framework includes an intelligent failure analysis system that uses local LLMs (via Ollama) to automatically analyze test failures and provide root cause insights.
+
+### How It Works
+
+The analysis system uses a dual-reporting architecture:
+- **ConsoleReporter** (`src/utils/reporters/ConsoleReporter.js`) produces human-readable console output AND writes NDJSON logs to `test-reports/YYYY-MM-DD_HH-MM-SS/run.ndjson`
+- **analyze.js** reads the NDJSON logs and sends failed specs to an MCP server that interfaces with a local Ollama instance
+- **HTML reports** are generated for each analyzed spec with AI-powered root cause analysis
+
+### Running Analysis
+
+```bash
+# Analyze the most recent test run
+npm run analyze
+
+# Analyze a specific run by folder name
+npm run analyze -- --run 2026-03-22_14-30-00
+
+# Analyze only specs matching a substring
+npm run analyze -- --spec checkout/cart.spec.js
+
+# Include passing specs in analysis (not just failures)
+npm run analyze -- --all
+
+# Analyze all unanalyzed runs with failures
+npm run analyze:all
+```
+
+### Prerequisites for Analysis
+
+1. **Install Ollama**: https://ollama.com/
+2. **Pull a model** (default: qwen2.5-coder:7b):
+   ```bash
+   ollama pull qwen2.5-coder:7b
+   ```
+3. **MCP Server** (required): The analysis depends on a local MCP server written in Python
+   - **Repository**: Available separately (see project documentation)
+   - **Suggested Location**: `<project-root>/mcp_server/mcp_server.py`
+   - **Purpose**: Bridges the analysis script to the Ollama LLM via MCP protocol
+   - **Requirements**: Python 3.x with dependencies installed
+4. **Environment Variables** (optional, in `.env`):
+   - `MCP_PYTHON_CMD`: Python command (e.g., `uv`, `python3`)
+   - `MCP_SERVER_PATH`: Path to `mcp_server.py` if not in default location
+   - `MCP_OLLAMA_TIMEOUT`: Analysis timeout in seconds (default: 300)
+
+### Analysis Output Structure
+
+```
+test-reports/
+├── index.html                    # Master index of all runs
+├── YYYY-MM-DD_HH-MM-SS/          # Timestamped run folder
+│   ├── run.ndjson               # Raw test execution data
+│   ├── <spec>_analysis.html     # AI analysis reports
+│   └── ...
+└── ...
+```
+
+### Analysis Report Features
+
+Each HTML analysis report includes:
+- Failed test details with stack traces
+- **AI Root Cause Analysis** with confidence level
+- Files analyzed by the AI
+- Passed/skipped test summaries
+- Model information and execution metadata
+
+### Analyzing CI Artifacts Locally
+
+When tests run in GitHub Actions CI:
+1. The `test-reports/` directory is automatically zipped and uploaded as an artifact (`test-reports-<run_number>`)
+2. Download the artifact from the GitHub Actions run page (Artifacts section)
+3. Extract and analyze locally without re-running Docker:
+   ```bash
+   unzip test-reports.zip
+   npm run analyze  # Analyzes the downloaded reports
+   ```
+
+**Note:** Analysis is **not** run automatically during CI. You must download the artifact and run analysis locally with Ollama installed. This keeps CI fast while enabling offline analysis.
+
 ## 📊 Reporting & Analysis
 
 ### Allure Reports
 - **Location**: `allure-report/` (generated), `allure-results/` (raw)
-- **Features**: 
+- **Features**:
   - Detailed test execution timeline
   - Screenshot capture on failures
   - Historical trend analysis
@@ -401,7 +482,7 @@ For Docker locally - a suitable Docker software (installed and running) is neede
 
 ### Environment Variables
 - `HEADLESS`: Enable/disable headless mode
-- `BASE_URL`: Application under test URL
+- `BASEURL`: Application under test URL
 - `STANDARDUSER_USERNAME`: Username for the standard user
 - `STANDARDUSER_PASSWORD`: The shared passwords for all users for the AUT
 - `LOCKEDOUT_USER`: The username of a locked out user
@@ -422,7 +503,7 @@ The below mentiond configurations could be modified so that additional browser c
   - `STANDARDUSER_USERNAME`
   - `STANDARDUSER_PASSWORD`
   - `LOCKEDOUT_USER`
-  - `BASE_URL`
+  - `BASEURL`
   -  The below are needed for the Surge service so that the Allure report can be uploaded after test execution:
      - `SURGE_LOGIN`
      - `SURGE_TOKEN`
