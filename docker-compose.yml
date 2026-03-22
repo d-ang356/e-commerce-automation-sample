@@ -11,3 +11,4 @@ services:
       - .env
     volumes:
       - ./allure-results:/app/allure-results
+      - ./test-reports:/app/test-reports

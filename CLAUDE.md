@@ -240,6 +240,27 @@ allure generate allure-results --clean -o allure-report
 allure open allure-report
 ```
 
+## Docker Configuration
+
+### Volume Mappings
+
+The `docker-compose.yml` mounts the following directories to persist data from container to host:
+
+| Host Path | Container Path | Purpose |
+|-----------|----------------|---------|
+| `./allure-results/` | `/app/allure-results/` | Raw Allure test results |
+| `./test-reports/` | `/app/test-reports/` | NDJSON logs and AI analysis reports |
+
+### Execution
+
+```bash
+# Build and run tests in Docker
+docker compose up --build
+
+# Run in background
+docker compose up --build -d
+```
+
 ## Environment Variables
 
 | Variable | Required | Description |

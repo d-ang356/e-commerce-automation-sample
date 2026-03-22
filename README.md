@@ -414,7 +414,8 @@ When tests run in GitHub Actions CI:
 - **Multi-Browser Support**: Configured for parallel Chrome and Firefox execution
 
 ### Volume Mapping
-- **Test Results**: Preserved in `allure-results/`
+- **Allure Results**: Preserved in `allure-results/`
+- **Test Reports**: Preserved in `test-reports/` (includes NDJSON logs and AI analysis reports)
 
 ## 📋 Prerequisites
 For the framework to function locally the system needs Chrome and Firefox browsers installed.
