@@ -302,7 +302,7 @@ npm run analyze:all
    ollama pull qwen2.5-coder:7b
    ```
 3. **MCP Server** (required): The analysis depends on a local MCP server written in Python
-   - **Repository**: Available separately (see project documentation)
+   - **Repository**: [failure_analysis_mcp](https://github.com/d-ang356/failure_analysis_mcp)
    - **Suggested Location**: `<project-root>/mcp_server/mcp_server.py`
    - **Purpose**: Bridges the analysis script to the Ollama LLM via MCP protocol
    - **Requirements**: Python 3.x with dependencies installed
