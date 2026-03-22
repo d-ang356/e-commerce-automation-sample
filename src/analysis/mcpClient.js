@@ -6,6 +6,13 @@
  *  2. Exposes a single `analyzeFailure(params)` call
  *  3. Tears the process down cleanly when done
  *
+ * IMPORTANT — responsibility split:
+ *   This client passes ONLY console_output + spec_file_path to the server.
+ *   The Python server's CodeAnalyzer handles all file reading and import
+ *   resolution via tree-sitter. Do NOT read or pass source files from here —
+ *   doing so bypasses the server's import walker and causes the LLM to miss
+ *   bugs in page objects / utilities that are only reachable via imports.
+ *
  * Python resolution order (no config needed for the common case):
  *  1. MCP_PYTHON_CMD=uv   → uv run --project <serverDir> <script>
  *  2. .venv found inside serverDir → that venv's python directly
@@ -126,6 +133,11 @@ export class McpClient {
 
   /**
    * Call the `analyze_failure` MCP tool.
+   *
+   * Passes only console_output + spec_file_path. The Python server's
+   * CodeAnalyzer walks imports via tree-sitter from spec_file_path —
+   * this is what finds bugs in page objects. Do not add file-reading
+   * logic here; it will only degrade analysis quality.
    *
    * @param {object} params
    * @param {string} params.consoleOutput  - Raw text block for one spec

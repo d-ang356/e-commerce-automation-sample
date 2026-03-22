@@ -10,10 +10,10 @@
     "wdio-wait-for": "^3.1.0"
   },
   "scripts": {
-    "test:chrome": "wdio run ./config/browsers/chrome.conf.js 2>&1 | node scripts/tee.js test-reports/.latest-console.txt",
+    "test:chrome": "node scripts/run-wdio-with-tee.js ./config/browsers/chrome.conf.js",
     "test:chrome:debug": "node --inspect ./node_modules/@wdio/cli/bin/wdio.js run ./config/browsers/chrome.conf.js",
-    "test:firefox": "wdio run ./config/browsers/firefox.conf.js 2>&1 | node scripts/tee.js test-reports/.latest-console.txt",
-    "test:parallel": "wdio run ./config/browsers/parallel.conf.js 2>&1 | node scripts/tee.js test-reports/.latest-console.txt",
+    "test:firefox": "node scripts/run-wdio-with-tee.js ./config/browsers/firefox.conf.js",
+    "test:parallel": "node scripts/run-wdio-with-tee.js ./config/browsers/parallel.conf.js",
     "test:parallel:debug": "node --inspect ./node_modules/@wdio/cli/bin/wdio.js run ./config/browsers/parallel.conf.js",
     "test:firefox:debug": "node --inspect ./node_modules/@wdio/cli/bin/wdio.js run ./config/browsers/firefox.conf.js",
     "analyze": "node src/analysis/analyze.js",

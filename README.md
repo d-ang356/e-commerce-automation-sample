@@ -250,6 +250,20 @@ npm run test:firefox:debug
 npm run test:parallel:debug
 ```
 
+#### **Single Spec File**
+Run only a specific test file:
+
+```bash
+# Chrome - single spec file
+npm run test:chrome -- --spec=./tests/specs/checkout.spec.js
+
+# Firefox - single spec file
+npm run test:firefox -- --spec=./tests/specs/checkout.spec.js
+
+# Parallel - single spec file (runs on both browsers)
+npm run test:parallel -- --spec=./tests/specs/checkout.spec.js
+```
+
 ### CI/CD Execution (Docker)
 
 #### **Containerized Testing**
@@ -337,13 +351,25 @@ Each HTML analysis report includes:
 When tests run in GitHub Actions CI:
 1. The `test-reports/` directory is automatically zipped and uploaded as an artifact (`test-reports-<run_number>`)
 2. Download the artifact from the GitHub Actions run page (Artifacts section)
-3. Extract and analyze locally without re-running Docker:
+3. Extract the zip file and copy the contents into the framework's `test-reports/` directory (overwrite existing):
    ```bash
-   unzip test-reports.zip
-   npm run analyze  # Analyzes the downloaded reports
-   ```
+   # Windows
+   cd D:\e-commerce-automation-sample
+   rmdir /s /q test-reports
+   xcopy "C:\Users\Daniel\Downloads\test-reports-7\test-reports" test-reports /E /I
 
-**Note:** Analysis is **not** run automatically during CI. You must download the artifact and run analysis locally with Ollama installed. This keeps CI fast while enabling offline analysis.
+   # Linux/Mac
+   cd ~/e-commerce-automation-sample
+   rm -rf test-reports
+   cp -r ~/Downloads/test-reports-7/test-reports .
+   ```
+4. Run analysis from the framework directory:
+   ```bash
+   npm run analyze -- --all-runs
+   ```
+5. Open `test-reports/index.html` to view the master index of all analyzed runs
+
+**Note:** Analysis is **not** run automatically during CI. You must download the artifact, copy it to the framework's `test-reports/` directory, and run analysis locally with Ollama installed. This keeps CI fast while enabling offline analysis.
 
 ## 📊 Reporting & Analysis
 
