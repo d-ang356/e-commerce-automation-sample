@@ -302,7 +302,7 @@ npm run analyze:all
    ollama pull qwen2.5-coder:7b
    ```
 3. **MCP Server** (required): The analysis depends on a local MCP server written in Python
-   - **Repository**: Available separately (see project documentation)
+   - **Repository**: [failure_analysis_mcp](https://github.com/d-ang356/failure_analysis_mcp)
    - **Suggested Location**: `<project-root>/mcp_server/mcp_server.py`
    - **Purpose**: Bridges the analysis script to the Ollama LLM via MCP protocol
    - **Requirements**: Python 3.x with dependencies installed
@@ -414,7 +414,8 @@ When tests run in GitHub Actions CI:
 - **Multi-Browser Support**: Configured for parallel Chrome and Firefox execution
 
 ### Volume Mapping
-- **Test Results**: Preserved in `allure-results/`
+- **Allure Results**: Preserved in `allure-results/`
+- **Test Reports**: Preserved in `test-reports/` (includes NDJSON logs and AI analysis reports)
 
 ## 📋 Prerequisites
 For the framework to function locally the system needs Chrome and Firefox browsers installed.
