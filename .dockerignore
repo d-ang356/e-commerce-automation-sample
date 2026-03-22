@@ -5,3 +5,10 @@ node_modules
 .gitignore
 .DS_Store
 allure-report
+
+# Test reports generated during runs
+test-reports/
+allure-results/
+
+# CI artifacts
+*.zip
