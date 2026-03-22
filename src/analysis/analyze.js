@@ -7,14 +7,20 @@
  * spec to the MCP server (which calls the local Ollama model), and
  * writes one HTML report per spec into the same run folder.
  *
+ * IMPORTANT — what this script does NOT do:
+ *   It does not read source files, walk imports, or pass file contents
+ *   to the MCP server. That is the Python server's job (CodeAnalyzer /
+ *   tree-sitter). Doing it here would bypass the server's import walker
+ *   and cause the LLM to miss bugs in page objects.
+ *   This script's only job: read NDJSON → build console block → pass
+ *   console_output + spec_file_path → render HTML from the response.
+ *
  * Usage:
  *   node src/analysis/analyze.js              # analyzes latest run
- *   node src/analysis/analyze.js --run 2026-03-22_14-30-00  # specific run
- *   node src/analysis/analyze.js --spec checkout/cart.spec.js  # one spec only
+ *   node src/analysis/analyze.js --run 2026-03-22_14-30-00
+ *   node src/analysis/analyze.js --spec checkout/cart.spec.js
  *   node src/analysis/analyze.js --all        # include specs with no failures
- *
- * npm shorthand (add to package.json scripts):
- *   "analyze": "node src/analysis/analyze.js"
+ *   node src/analysis/analyze.js --all-runs   # all unanalyzed runs
  */
 
 import fs from "fs";
@@ -32,11 +38,11 @@ dotenv.config();
 
 const { values: argv } = parseArgs({
   options: {
-    run:       { type: "string",  short: "r" }, // specific run folder name
-    spec:      { type: "string",  short: "s" }, // filter to one spec file
-    all:       { type: "boolean", short: "a", default: false }, // include passing specs
-    "all-runs":{ type: "boolean",             default: false }, // analyze every unanalyzed run
-    help:      { type: "boolean", short: "h", default: false },
+    run:        { type: "string",  short: "r" },
+    spec:       { type: "string",  short: "s" },
+    all:        { type: "boolean", short: "a", default: false },
+    "all-runs": { type: "boolean",             default: false },
+    help:       { type: "boolean", short: "h", default: false },
   },
   strict: false,
 });
@@ -81,7 +87,7 @@ function readNdjson(filePath) {
   const raw = fs.readFileSync(filePath, "utf8");
   return raw
     .split("\n")
-    .filter((l) => l.trim() && !l.startsWith("//")) // skip header comment
+    .filter((l) => l.trim() && !l.startsWith("//"))
     .map((l) => {
       try {
         return JSON.parse(l);
@@ -93,18 +99,17 @@ function readNdjson(filePath) {
     .filter(Boolean);
 }
 
-// ── Slug helpers ──────────────────────────────────────────────────────────────
+// ── Slug helper ───────────────────────────────────────────────────────────────
 
-/** Turn a spec path into a safe filename: tests/specs/a/b.spec.js → a_b.spec */
 function specToFilename(specFile) {
   return specFile
-    .replace(/^.*specs[\\/]/, "") // strip leading path up to /specs/
+    .replace(/^.*specs[\\/]/, "")
     .replace(/[\\/]/g, "_")
-    .replace(/\.[jt]sx?$/, "")   // drop .js/.ts extension
+    .replace(/\.[jt]sx?$/, "")
     .replace(/[^a-zA-Z0-9_.-]/g, "_");
 }
 
-// ── Build human-readable console text block for a spec ────────────────────────
+// ── Console block builder ─────────────────────────────────────────────────────
 
 function buildConsoleBlock(spec) {
   const lines = [];
@@ -134,28 +139,26 @@ function buildConsoleBlock(spec) {
   return lines.join("\n");
 }
 
-// ── Resolve absolute spec path ────────────────────────────────────────────────
+// ── Spec file path resolution ─────────────────────────────────────────────────
 
+/**
+ * Resolve the spec file to an absolute path the Python server can read.
+ * The server must be able to open this path — it runs on the same machine,
+ * so a local absolute path is all that's needed.
+ */
 function resolveSpecPath(specFile) {
-  // specFile is already relative to cwd (stored that way by ConsoleReporter)
+  // specFile is stored relative to cwd by ConsoleReporter
   const abs = path.resolve(process.cwd(), specFile);
   if (fs.existsSync(abs)) return abs;
 
-  // Fallback: maybe the file moved or CI uses a different cwd
-  warn(`Spec file not found at ${abs} — analysis may have limited code context`);
-  return abs; // still pass it; server will warn gracefully
+  warn(`Spec file not found: ${abs} — server will have limited code context`);
+  return abs; // pass anyway; server warns gracefully
 }
 
-// ── Run discovery ────────────────────────────────────────────────────────────────
+// ── Run discovery ─────────────────────────────────────────────────────────────
 
 const RUN_RE = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/;
 
-/**
- * Return all dated run folders under test-reports/ that:
- *  - have a run.ndjson with at least one failed spec
- *  - have NO *_analysis.html files yet (i.e. not yet analyzed)
- * Sorted oldest → newest so the session context builds up chronologically.
- */
 function findUnanalyzedRuns(baseDir) {
   if (!fs.existsSync(baseDir)) return [];
 
@@ -167,7 +170,6 @@ function findUnanalyzedRuns(baseDir) {
       const ndjson = path.join(dir, "run.ndjson");
       if (!fs.existsSync(ndjson)) return false;
 
-      // Must have at least one failure
       const lines = fs.readFileSync(ndjson, "utf8").split("\n")
         .filter((l) => l.trim() && !l.startsWith("//"));
       const hasFailure = lines.some((l) => {
@@ -175,32 +177,19 @@ function findUnanalyzedRuns(baseDir) {
       });
       if (!hasFailure) return false;
 
-      // Must not already have analysis reports
       const hasReports = fs.readdirSync(dir).some((f) => f.endsWith("_analysis.html"));
       return !hasReports;
     })
     .sort(); // oldest first → chronological session context
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+// ── Core: analyze one run folder ──────────────────────────────────────────────
 
-/**
- * Analyze all failed specs inside a single run folder.
- * Returns the list of result objects written.
- *
- * @param {string}    runDir    absolute path to dated run folder
- * @param {McpClient} client    already-connected MCP client
- * @param {object}    opts
- * @param {string}    [opts.sessionId]   carry session across runs
- * @param {boolean}   [opts.includeAll]  include passing specs too
- * @param {string}    [opts.specFilter]  substring filter on specFile
- * @returns {{ results, sessionId }}
- */
-async function analyzeRunDir(runDir, client, { sessionId, includeAll, specFilter } = {}) {
+async function analyzeRunDir(runDir, client, { includeAll, specFilter } = {}) {
   const ndjsonPath = path.join(runDir, "run.ndjson");
   if (!fs.existsSync(ndjsonPath)) {
     warn(`No run.ndjson in ${runDir} — skipping.`);
-    return { results: [], sessionId };
+    return { results: [] };
   }
 
   info(`Run folder : ${runDir}`);
@@ -212,7 +201,7 @@ async function analyzeRunDir(runDir, client, { sessionId, includeAll, specFilter
 
   if (!specs.length) {
     warn("No failed specs in this run — skipping.");
-    return { results: [], sessionId };
+    return { results: [] };
   }
 
   info(`Specs to analyze: ${specs.length}`);
@@ -235,10 +224,13 @@ async function analyzeRunDir(runDir, client, { sessionId, includeAll, specFilter
 
     try {
       info("Sending to MCP server…");
+      // Each spec gets a brand-new session — no history carried forward.
+      // Passing a session across specs causes the 7B model to recycle
+      // conclusions from previous analyses instead of reading the new code.
       const response = await client.analyzeFailure({
         consoleOutput,
         specFilePath,
-        sessionId,
+        // sessionId intentionally omitted — server creates a fresh one each time
       });
 
       if (!response.success) {
@@ -250,7 +242,7 @@ async function analyzeRunDir(runDir, client, { sessionId, includeAll, specFilter
         analysis      = response.analysis;
         model         = response.model;
         filesAnalyzed = response.filesAnalyzed || [];
-        sessionId     = response.sessionId;
+        // response.sessionId intentionally discarded — not carried forward
       }
     } catch (e) {
       err(`Unexpected error during analysis: ${e.message}`);
@@ -267,14 +259,14 @@ async function analyzeRunDir(runDir, client, { sessionId, includeAll, specFilter
     results.push({ specFile: spec.specFile, htmlPath, failCount: spec.failed.length });
   }
 
-  return { results, sessionId };
+  return { results };
 }
+
+// ── Main ──────────────────────────────────────────────────────────────────────
 
 async function main() {
   const baseDir   = path.resolve(process.cwd(), "test-reports");
   const indexPath = path.join(baseDir, "index.html");
-
-  // ── Determine which run folders to process ────────────────────────────────
 
   let runDirs = [];
 
@@ -303,8 +295,6 @@ async function main() {
     }
   }
 
-  // ── Connect once — reuse across all run folders ───────────────────────────
-
   const client = new McpClient();
   info("Starting MCP server…");
   try {
@@ -316,12 +306,8 @@ async function main() {
     process.exit(1);
   }
 
-  // Session carries forward across all runs for cumulative LLM context
-  let sessionId = undefined;
   const allResults = [];
   let lastRunDir = runDirs[0];
-
-  // ── Process each run folder sequentially ─────────────────────────────────
 
   for (let ri = 0; ri < runDirs.length; ri++) {
     const runDir = runDirs[ri];
@@ -332,26 +318,19 @@ async function main() {
       log(`${C.bold}${C.cyan}══ Run ${ri + 1}/${runDirs.length}: ${path.basename(runDir)} ══${C.reset}`);
     }
 
-    const { results, sessionId: nextSession } = await analyzeRunDir(runDir, client, {
-      sessionId,
+    const { results } = await analyzeRunDir(runDir, client, {
       includeAll: argv.all,
       specFilter: argv.spec,
     });
 
-    sessionId = nextSession;
     allResults.push(...results.map((r) => ({ ...r, runDir })));
   }
-
-  // ── Cleanup ───────────────────────────────────────────────────────────────
 
   sep();
   info("Disconnecting from MCP server…");
   try {
-    if (sessionId) await client.clearSession(sessionId);
     await client.disconnect();
   } catch { /* Non-fatal */ }
-
-  // ── Refresh master index ──────────────────────────────────────────────────
 
   try {
     const indexHtml = renderIndex(baseDir, lastRunDir);
@@ -360,8 +339,6 @@ async function main() {
   } catch (e) {
     warn(`Could not write master index: ${e.message}`);
   }
-
-  // ── Final summary ─────────────────────────────────────────────────────────
 
   sep();
   log(`\n${C.bold}Analysis complete.${C.reset}  ${allResults.length} report${allResults.length !== 1 ? "s" : ""} written:\n`);

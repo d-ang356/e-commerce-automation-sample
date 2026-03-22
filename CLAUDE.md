@@ -127,13 +127,54 @@ The framework includes an MCP-based failure analysis system that uses local LLMs
 - `src/analysis/mcpClient.js` - MCP SDK wrapper for server communication
 - `src/analysis/htmlRenderer.js` - Markdown-to-HTML conversion for reports
 
-**Workflow**:
+**Path Normalization for CI/Local Analysis**:
+
+When running in Docker (CI), stack traces contain absolute paths like `file:///app/src/pages/...`. The analysis system normalizes these to framework-relative paths and resolves them against the local framework location:
+
+| Function | Purpose |
+|----------|---------|
+| `normalizeFrameworkPath()` | Strips Docker prefixes (`/app/`, `file://`) and normalizes separators |
+| `resolveFrameworkPath()` | Resolves normalized paths against `FRAMEWORK_ROOT` (where analyze.js is located) |
+| `resolveSpecPath()` | Finds spec files regardless of where test reports are downloaded |
+| `extractSourcePathsFromStack()` | Extracts and normalizes all framework paths from error stack traces |
+
+This allows CI artifacts to be downloaded anywhere (e.g., `~/Downloads/`) while still correctly finding framework files for analysis.
+
+**CI Artifact Analysis Workflow**:
+
+To analyze downloaded CI artifacts locally:
+
+1. Download `test-reports-<run_number>` artifact from GitHub Actions
+2. Extract the zip file (e.g., to `~/Downloads/test-reports-7/`)
+3. Copy the extracted `test-reports/` directory into the framework root:
+   ```bash
+   cd ~/projects/e-commerce-automation-sample
+   rm -rf test-reports
+   cp -r ~/Downloads/test-reports-7/test-reports .
+   ```
+4. Run analysis from the framework directory:
+   ```bash
+   npm run analyze -- --all-runs
+   ```
+5. Open `test-reports/index.html` to view the master index
+
+**Important**: The `--all-runs` flag looks for unanalyzed run folders in the framework's `test-reports/` directory, not in the current working directory. Always copy downloaded artifacts to the framework directory first.
+
+**Session Management**:
+
+Each spec analysis uses a fresh LLM session to prevent context bleeding between different test failures. The MCP session is automatically cleared after each spec is analyzed, ensuring:
+- Independent analysis of each test failure
+- No contamination from previous spec results
+- Consistent results regardless of analysis order
+
+**Analysis Workflow**:
 1. Tests run → ConsoleReporter writes NDJSON to `test-reports/YYYY-MM-DD_HH-MM-SS/run.ndjson`
-2. `npm run analyze` → reads NDJSON, connects to MCP server
-3. MCP server → spawns Python process, calls Ollama LLM
-4. LLM analyzes console output + spec file source code
-5. HTML report generated per spec at `test-reports/<run>/<spec>_analysis.html`
-6. Master index updated at `test-reports/index.html`
+2. Copy downloaded artifacts to framework `test-reports/` directory
+3. `npm run analyze -- --all-runs` reads NDJSON, extracts source files from stack traces
+4. For each spec: MCP session created → analysis performed → session cleared
+5. Paths normalized (Docker → local) and resolved against framework root
+6. LLM analyzes with full context of stack trace files
+7. HTML report generated per spec at `test-reports/<run>/<spec>_analysis.html`
 
 **Report Features**:
 - Failed test details with stack traces
