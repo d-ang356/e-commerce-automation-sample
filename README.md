@@ -286,8 +286,11 @@ The framework includes an intelligent failure analysis system that uses local LL
 
 The analysis system uses a dual-reporting architecture:
 - **ConsoleReporter** (`src/utils/reporters/ConsoleReporter.js`) produces human-readable console output AND writes NDJSON logs to `test-reports/YYYY-MM-DD_HH-MM-SS/run.ndjson`
-- **analyze.js** reads the NDJSON logs and sends failed specs to an MCP server that interfaces with a local Ollama instance
+- **wdio.conf.js** `afterTest` captures a **screenshot** (base64 PNG) and a **stripped DOM snapshot** (HTML without `<script>`/`<style>` tags) on failure, saving them to `test-reports/<run>/artifacts/`
+- **analyze.js** reads the NDJSON logs and sidecar artifacts, then sends failed specs to an MCP server that interfaces with a local Ollama instance
 - **HTML reports** are generated for each analyzed spec with AI-powered root cause analysis
+
+The LLM receives console output, stack traces, source code, and optionally a screenshot + DOM snapshot for visual and selector cross-reference analysis.
 
 ### Running Analysis
 
@@ -311,15 +314,16 @@ npm run analyze:all
 ### Prerequisites for Analysis
 
 1. **Install Ollama**: https://ollama.com/
-2. **Pull a model** (default: qwen2.5-coder:7b):
+2. **Pull a model** (default: `gemma4:e4b` — vision-capable):
    ```bash
-   ollama pull qwen2.5-coder:7b
+   ollama pull gemma4:e4b
    ```
 3. **MCP Server** (required): The analysis depends on a local MCP server written in Python
    - **Repository**: [failure_analysis_mcp](https://github.com/d-ang356/failure_analysis_mcp)
    - **Suggested Location**: `<project-root>/mcp_server/mcp_server.py`
    - **Purpose**: Bridges the analysis script to the Ollama LLM via MCP protocol
    - **Requirements**: Python 3.x with dependencies installed
+   - **Vision Support**: `gemma4:e4b` analyzes screenshots and DOM snapshots; text-only models will ignore images but still analyze stack traces and code
 4. **Environment Variables** (optional, in `.env`):
    - `MCP_PYTHON_CMD`: Python command (e.g., `uv`, `python3`)
    - `MCP_SERVER_PATH`: Path to `mcp_server.py` if not in default location
@@ -332,6 +336,9 @@ test-reports/
 ├── index.html                    # Master index of all runs
 ├── YYYY-MM-DD_HH-MM-SS/          # Timestamped run folder
 │   ├── run.ndjson               # Raw test execution data
+│   ├── artifacts/               # Failure artifacts (screenshots + DOM snapshots)
+│   │   ├── <spec-key>_screenshot.txt   # Base64 PNG screenshot
+│   │   └── <spec-key>_dom.html        # Stripped DOM snapshot
 │   ├── <spec>_analysis.html     # AI analysis reports
 │   └── ...
 └── ...
@@ -513,6 +520,9 @@ For Docker locally - a suitable Docker software (installed and running) is neede
 - `STANDARDUSER_USERNAME`: Username for the standard user
 - `STANDARDUSER_PASSWORD`: The shared passwords for all users for the AUT
 - `LOCKEDOUT_USER`: The username of a locked out user
+- `MCP_PYTHON_CMD`: Python command to spawn the MCP server (`uv`, `python3`, etc.)
+- `MCP_SERVER_PATH`: Path to `mcp_server.py` if not in default location
+- `MCP_OLLAMA_TIMEOUT`: Analysis timeout in seconds (default: 300)
 
 ### Browser Configurations
 The below mentiond configurations could be modified so that additional browser capabilities, waiting times and other options could be added/changed.

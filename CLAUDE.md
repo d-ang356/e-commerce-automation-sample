@@ -127,6 +127,27 @@ The framework includes an MCP-based failure analysis system that uses local LLMs
 - `src/analysis/mcpClient.js` - MCP SDK wrapper for server communication
 - `src/analysis/htmlRenderer.js` - Markdown-to-HTML conversion for reports
 
+**Vision + DOM Analysis**:
+
+When tests fail, the framework captures a **screenshot** (base64 PNG) and a **stripped DOM snapshot** (HTML with `<script>`, `<style>`, and stylesheet `<link>` tags removed). These are sent to the MCP server alongside the console output so the LLM can:
+
+- Examine the visual page state at failure time for missing elements, overlays, or incorrect rendering
+- Cross-reference selectors from the code against the actual rendered DOM
+- Identify `hidden`, `disabled`, or `pointer-events:none` states that cause element-not-found errors
+
+**Default Model**: `gemma4:e4b` (vision-capable). The server prompt explicitly instructs the LLM to analyze screenshots and DOM snapshots when provided. Text-only models will ignore images but still analyze stack traces and code.
+
+**Artifact Storage**:
+
+Failure artifacts are saved to `test-reports/<run>/artifacts/` as sidecar files:
+
+| File | Content | Purpose |
+|------|---------|---------|
+| `<spec-key>_screenshot.txt` | Base64 PNG string | Screenshot of page at failure time |
+| `<spec-key>_dom.html` | Stripped DOM HTML | Rendered DOM for selector cross-reference |
+
+These files are created by `wdio.conf.js` `afterTest` on failure and consumed by `analyze.js` during post-run analysis.
+
 **Path Normalization for CI/Local Analysis**:
 
 When running in Docker (CI), stack traces contain absolute paths like `file:///app/src/pages/...`. The analysis system normalizes these to framework-relative paths and resolves them against the local framework location:
