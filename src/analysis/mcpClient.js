@@ -134,7 +134,8 @@ export class McpClient {
   /**
    * Call the `analyze_failure` MCP tool.
    *
-   * Passes only console_output + spec_file_path. The Python server's
+   * Passes console_output + spec_file_path + optional screenshot_base64 +
+   * dom_snapshot + screenshot_mime_type. The Python server's
    * CodeAnalyzer walks imports via tree-sitter from spec_file_path —
    * this is what finds bugs in page objects. Do not add file-reading
    * logic here; it will only degrade analysis quality.
@@ -143,6 +144,9 @@ export class McpClient {
    * @param {string} params.consoleOutput  - Raw text block for one spec
    * @param {string} params.specFilePath   - Absolute path to the spec file
    * @param {string} [params.sessionId]    - Optional session ID for continuity
+   * @param {string} [params.screenshotBase64] - Base64-encoded PNG screenshot
+   * @param {string} [params.domSnapshot]  - Stripped DOM snapshot HTML
+   * @param {string} [params.screenshotMimeType] - MIME type (default image/png)
    *
    * @returns {Promise<{
    *   success: boolean,
@@ -153,7 +157,7 @@ export class McpClient {
    *   error?: string
    * }>}
    */
-  async analyzeFailure({ consoleOutput, specFilePath, sessionId } = {}) {
+  async analyzeFailure({ consoleOutput, specFilePath, sessionId, screenshotBase64, domSnapshot, screenshotMimeType } = {}) {
     this._assertConnected();
 
     const toolArgs = {
@@ -161,6 +165,9 @@ export class McpClient {
       spec_file_path: specFilePath,
     };
     if (sessionId) toolArgs.session_id = sessionId;
+    if (screenshotBase64) toolArgs.screenshot_base64 = screenshotBase64;
+    if (domSnapshot) toolArgs.dom_snapshot = domSnapshot;
+    if (screenshotMimeType) toolArgs.screenshot_mime_type = screenshotMimeType;
 
     // MCP_OLLAMA_TIMEOUT is the Ollama-side limit (default 300s).
     // Add 30s headroom so the SDK never cuts the wire before Ollama finishes.

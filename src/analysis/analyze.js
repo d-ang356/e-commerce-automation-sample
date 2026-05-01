@@ -220,6 +220,45 @@ async function analyzeRunDir(runDir, client, { includeAll, specFilter } = {}) {
     const consoleOutput = buildConsoleBlock(spec);
     const specFilePath  = resolveSpecPath(spec.specFile);
 
+    // Resolve failure artifacts (screenshot + DOM snapshot) saved by wdio.conf.js afterTest
+    const artifactKey = spec.specFile.replace(/[\\/]/g, '__');
+
+    function findArtifact(baseDir, fileName) {
+      // Primary: look in the current run folder
+      const primary = path.join(baseDir, 'artifacts', fileName);
+      if (fs.existsSync(primary)) return primary;
+
+      // Fallback: older runs may have artifacts in the wrong folder due to
+      // a race condition in the directory-scan approach. Search all run folders.
+      const reportsBase = path.resolve(process.cwd(), 'test-reports');
+      if (!fs.existsSync(reportsBase)) return null;
+      const runDirs = fs.readdirSync(reportsBase, { withFileTypes: true })
+        .filter(e => e.isDirectory() && /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/.test(e.name))
+        .map(e => path.join(reportsBase, e.name, 'artifacts', fileName));
+      for (const p of runDirs) {
+        if (fs.existsSync(p)) return p;
+      }
+      return null;
+    }
+
+    const screenshotPath = findArtifact(runDir, `${artifactKey}_screenshot.txt`);
+    const domPath        = findArtifact(runDir, `${artifactKey}_dom.html`);
+
+    let screenshotBase64;
+    let domSnapshot;
+
+    if (screenshotPath) {
+      screenshotBase64 = fs.readFileSync(screenshotPath, 'utf8');
+    } else {
+      warn(`No screenshot artifact found for ${spec.specFile}`);
+    }
+
+    if (domPath) {
+      domSnapshot = fs.readFileSync(domPath, 'utf8');
+    } else {
+      warn(`No DOM snapshot artifact found for ${spec.specFile}`);
+    }
+
     let analysis, model, filesAnalyzed;
 
     try {
@@ -230,6 +269,9 @@ async function analyzeRunDir(runDir, client, { includeAll, specFilter } = {}) {
       const response = await client.analyzeFailure({
         consoleOutput,
         specFilePath,
+        screenshotBase64,
+        domSnapshot,
+        screenshotMimeType: screenshotBase64 ? 'image/png' : undefined,
         // sessionId intentionally omitted — server creates a fresh one each time
       });
 

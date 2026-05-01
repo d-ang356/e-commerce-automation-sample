@@ -1,6 +1,5 @@
 import WDIOReporter from "@wdio/reporter";
 import chalk from "chalk";
-import fs from "fs";
 import path from "path";
 import { getReportWriter } from "./reportWriter.js";
 
@@ -39,7 +38,12 @@ export default class ConsoleReporter extends WDIOReporter {
     if (this._suites.has(cid)) return;
 
     // Lazy-init the shared report writer (creates the dated folder once)
-    if (!this._writer) this._writer = getReportWriter();
+    if (!this._writer) {
+      this._writer = getReportWriter();
+      // Expose the run directory to the afterTest hook in the same worker process
+      // so failure artifacts land in the same folder as the NDJSON.
+      process.env.WDIO_ARTIFACT_DIR = this._writer.runDir;
+    }
 
     const specFile = suite.file
       ? path.relative(process.cwd(), suite.file)
